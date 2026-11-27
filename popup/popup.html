@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TouchStream</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <header class="header">
+        <div class="brand">
+          <img src="../icons/icon48.png" alt="TouchStream icon" class="logo" />
+          <div>
+            <h1>TouchStream</h1>
+            <p class="subtitle">Native touch gestures for web video</p>
+          </div>
+        </div>
+        <label class="switch" title="Enable or disable TouchStream globally">
+          <input type="checkbox" id="enabled" />
+          <span class="slider"></span>
+        </label>
+      </header>
+
+      <section class="site-card">
+        <div class="site-meta">
+          <span class="site-host" id="siteHost">Current site</span>
+          <span class="status-pill" id="mediaStatus">Checking tab...</span>
+        </div>
+        <button type="button" class="pill-btn" id="siteToggleBtn">Enabled here</button>
+      </section>
+
+      <section class="gesture-map" aria-label="Touch zones overview">
+        <div class="zone zone-left">
+          <span class="zone-title">Brightness</span>
+          <span class="zone-sub" id="leftZoneHint">Slide ↑↓ · 2× -10s</span>
+        </div>
+        <div class="zone zone-center">
+          <span class="zone-title" id="centerZoneTitle">Show Controls</span>
+          <span class="zone-sub">Tap</span>
+        </div>
+        <div class="zone zone-right">
+          <span class="zone-title">Volume</span>
+          <span class="zone-sub" id="rightZoneHint">Slide ↑↓ · 2× +10s</span>
+        </div>
+      </section>
+
+      <div class="section-label">Touch Controls</div>
+      <section class="group">
+        <label class="row" id="centerControlsRow">
+          <div>
+            <div class="row-title">Tap middle to show Play / Pause</div>
+            <div class="row-desc">Shows Play/Pause button to press instead of instant toggle</div>
+          </div>
+          <span class="switch small">
+            <input type="checkbox" id="centerTapControlsOverlay" />
+            <span class="slider"></span>
+          </span>
+        </label>
+
+        <label class="row" id="backButtonRow">
+          <div>
+            <div class="row-title">Top-right Back button</div>
+            <div class="row-desc">Show Back / exit fullscreen button in controls mode</div>
+          </div>
+          <span class="switch small">
+            <input type="checkbox" id="showBackButton" />
+            <span class="slider"></span>
+          </span>
+        </label>
+
+        <label class="row">
+          <div>
+            <div class="row-title">Block touches above control bar</div>
+            <div class="row-desc">Stop video touches underneath (prevents YT Stats for Nerds)</div>
+          </div>
+          <span class="switch small">
+            <input type="checkbox" id="blockVideoTouchThrough" />
+            <span class="slider"></span>
+          </span>
+        </label>
+
+        <label class="row">
+          <div>
+            <div class="row-title">Double-tap sides to seek ±10s</div>
+            <div class="row-desc">Double-tap left (-10s) or right (+10s); tap again to chain</div>
+          </div>
+          <span class="switch small">
+            <input type="checkbox" id="sideDoubleTapSeek" />
+            <span class="slider"></span>
+          </span>
+        </label>
+      </section>
+
+      <div class="section-label">Playback & Display</div>
+      <section class="group">
+        <label class="row">
+          <div>
+            <div class="row-title">Active media only</div>
+            <div class="row-desc">Ignore idle thumbnails & non-playing pages</div>
+          </div>
+          <span class="switch small">
+            <input type="checkbox" id="onlyWhenPlaying" />
+            <span class="slider"></span>
+          </span>
+        </label>
+
+        <label class="row">
+          <div>
+            <div class="row-title">Center tap enabled</div>
+            <div class="row-desc">Enable center zone tap (controls overlay or instant toggle)</div>
+          </div>
+          <span class="switch small">
+            <input type="checkbox" id="centerTapPlayPause" />
+            <span class="slider"></span>
+          </span>
+        </label>
+
+        <label class="row">
+          <div>
+            <div class="row-title">Safe seekbar & top margins</div>
+            <div class="row-desc">Leave player controls untouched at edges</div>
+          </div>
+          <span class="switch small">
+            <input type="checkbox" id="safeControlMargins" />
+            <span class="slider"></span>
+          </span>
+        </label>
+
+        <label class="row">
+          <div>
+            <div class="row-title">Brightness boost (up to 140%)</div>
+            <div class="row-desc">Uses CSS filter above 100% (off for max DRM safety)</div>
+          </div>
+          <span class="switch small">
+            <input type="checkbox" id="allowBrightnessBoost" />
+            <span class="slider"></span>
+          </span>
+        </label>
+
+        <label class="row">
+          <div>
+            <div class="row-title">Subtle edge indicator</div>
+            <div class="row-desc">Show side glow while adjusting sliders</div>
+          </div>
+          <span class="switch small">
+            <input type="checkbox" id="showZoneHints" />
+            <span class="slider"></span>
+          </span>
+        </label>
+      </section>
+
+      <section class="group sliders">
+        <div class="range-row">
+          <div class="range-head">
+            <span>Slide sensitivity</span>
+            <span class="range-val" id="sensitivityVal">1.0x</span>
+          </div>
+          <input type="range" id="sensitivity" min="0.5" max="2.0" step="0.1" />
+        </div>
+
+        <div class="range-row">
+          <div class="range-head">
+            <span>Side zone width</span>
+            <span class="range-val" id="zoneWidthVal">30%</span>
+          </div>
+          <input type="range" id="zoneWidth" min="18" max="40" step="1" />
+        </div>
+      </section>
+
+      <footer class="actions">
+        <button type="button" class="secondary-btn" id="resetBrightnessBtn">Reset brightness</button>
+        <button type="button" class="ghost-btn" id="resetDefaultsBtn">Defaults</button>
+      </footer>
+    </main>
+    <script src="popup.js"></script>
+  </body>
+</html>

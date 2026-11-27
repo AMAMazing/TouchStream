@@ -1,0 +1,42 @@
+{
+  "manifest_version": 3,
+  "name": "TouchStream",
+  "version": "1.0.0",
+  "description": "Native-feeling touch gestures (brightness, volume, play/pause) for web video. Tailored for 2-in-1 laptops and tablets.",
+  "permissions": [
+    "storage",
+    "activeTab"
+  ],
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_title": "TouchStream Settings",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "src/constants.js",
+        "src/settings.js",
+        "src/videoDetector.js",
+        "src/brightnessController.js",
+        "src/hudOverlay.js",
+        "src/gestureEngine.js",
+        "src/content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
+  ]
+}
