@@ -3,11 +3,18 @@
   const C = TS.GESTURE_CONSTANTS;
 
   class GestureEngine {
-    constructor({ settingsManager, videoDetector, brightnessController, hudOverlay }) {
+    constructor({
+      settingsManager,
+      videoDetector,
+      brightnessController,
+      hudOverlay,
+      playerControlsRevealer
+    }) {
       this.settingsManager = settingsManager;
       this.videoDetector = videoDetector;
       this.brightnessController = brightnessController;
       this.hudOverlay = hudOverlay;
+      this.playerControlsRevealer = playerControlsRevealer || null;
 
       this.session = null;
       this.lastSideTap = null;
@@ -16,6 +23,7 @@
       this.lastTouchPointerId = null;
       this.lastTouchTarget = null;
       this.internalEvents = new WeakSet();
+      this.playerControlsRevealer?.setInternalEvents(this.internalEvents);
 
       this._onTouchStart = this._handleTouchStart.bind(this);
       this._onTouchMove = this._handleTouchMove.bind(this);
@@ -91,6 +99,7 @@
       const video = this.videoDetector.findVideoAtPoint(touch.clientX, touch.clientY, settings);
       if (!video) {
         this.hudOverlay.hideControls();
+        this.playerControlsRevealer?.releaseAll();
         this.session = null;
         return;
       }
@@ -128,6 +137,11 @@
           };
           return;
         }
+        // User touched the native control bar/UI: hand control cleanly back to the player
+        this.playerControlsRevealer?.release(video, {
+          dismiss: false,
+          preserveFallbacks: true
+        });
         this.session = null;
         return;
       }
@@ -232,6 +246,7 @@
 
       this.lastSideTap = null;
       this.hudOverlay.hideControls();
+      this.playerControlsRevealer?.release(session.video, { dismiss: false });
 
       session.mode = 'sliding';
       session.anchorY = touch.clientY;
@@ -364,6 +379,7 @@
       if (settings.centerTapControlsOverlay) {
         if (this.hudOverlay.isControlsVisibleFor(video)) {
           this.hudOverlay.hideControls();
+          this.playerControlsRevealer?.release(video, { dismiss: true });
         } else {
           this._showControlsOverlay(video, settings);
         }
@@ -373,14 +389,22 @@
     }
 
     _showControlsOverlay(video, settings) {
+      this.playerControlsRevealer?.reveal(video, {
+        durationMs: C.CONTROLS_HIDE_DELAY_MS
+      });
+
       this.hudOverlay.showControls(video, {
         showBackButton: settings.showBackButton,
         onPlayPause: (targetVideo) => {
           this.suppressEventsUntil = Date.now() + C.CLICK_SUPPRESS_MS;
           this._togglePlayPause(targetVideo, false);
+          this.playerControlsRevealer?.keepAlive(targetVideo, {
+            durationMs: C.CONTROLS_HIDE_DELAY_MS
+          });
         },
         onBack: (targetVideo) => {
           this.suppressEventsUntil = Date.now() + C.CLICK_SUPPRESS_MS;
+          this.playerControlsRevealer?.release(targetVideo, { dismiss: false });
           this._handleBackAction(targetVideo);
         }
       });
@@ -428,6 +452,7 @@
         };
 
         this.hudOverlay.hideControls();
+        this.playerControlsRevealer?.release(video, { dismiss: false });
         this._seekVideo(video, step, direction, totalSeconds);
         return true;
       }
@@ -600,6 +625,7 @@
       window.removeEventListener('dblclick', this._onSuppressableEvent, { capture: true });
       window.removeEventListener('contextmenu', this._onContextMenu, { capture: true });
 
+      this.playerControlsRevealer?.releaseAll();
       this.session = null;
       this.lastSideTap = null;
     }

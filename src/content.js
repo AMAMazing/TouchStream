@@ -7,22 +7,26 @@
   const videoDetector = new TS.VideoDetector();
   const brightnessController = new TS.BrightnessController();
   const hudOverlay = new TS.HudOverlay();
+  const playerControlsRevealer = new TS.PlayerControlsRevealer();
   const gestureEngine = new TS.GestureEngine({
     settingsManager,
     videoDetector,
     brightnessController,
-    hudOverlay
+    hudOverlay,
+    playerControlsRevealer
   });
 
   function handleSettingsUpdate(settings) {
     if (!settingsManager.isEnabledForCurrentSite()) {
       hudOverlay.hideImmediate();
+      playerControlsRevealer.releaseAll();
       brightnessController.resetAll();
       return;
     }
 
     if (!settings.centerTapPlayPause || !settings.centerTapControlsOverlay) {
       hudOverlay.hideControls();
+      playerControlsRevealer.releaseAll();
     } else {
       hudOverlay.setBackButtonVisible(settings.showBackButton);
     }
@@ -84,6 +88,7 @@
           }
           brightnessController.resetAll();
           hudOverlay.hideImmediate();
+          playerControlsRevealer.releaseAll();
           sendResponse({ ok: true });
           return false;
         }
@@ -93,6 +98,7 @@
 
     window.addEventListener('pagehide', () => {
       hudOverlay.hideImmediate();
+      playerControlsRevealer.releaseAll();
     });
   }
 
@@ -101,6 +107,7 @@
     videoDetector,
     brightnessController,
     hudOverlay,
+    playerControlsRevealer,
     gestureEngine
   };
 

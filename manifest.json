@@ -32,6 +32,7 @@
         "src/videoDetector.js",
         "src/brightnessController.js",
         "src/hudOverlay.js",
+        "src/playerControlsRevealer.js",
         "src/gestureEngine.js",
         "src/content.js"
       ],
