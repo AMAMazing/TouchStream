@@ -78,7 +78,7 @@
     }
     if (els.centerZoneTitle) {
       if (!settings.centerTapPlayPause) {
-        els.centerZoneTitle.textContent = 'Center Off';
+        els.centerZoneTitle.textContent = 'Tap Off';
       } else {
         els.centerZoneTitle.textContent = settings.centerTapControlsOverlay
           ? 'Show Controls'

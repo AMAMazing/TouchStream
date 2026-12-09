@@ -2,6 +2,28 @@
   const TS = (globalThis.__TouchStream = globalThis.__TouchStream || {});
   const C = TS.GESTURE_CONSTANTS;
 
+  const NETFLIX_SEEK_SELECTORS = Object.freeze({
+    backward: [
+      '#netflix-rewind-10',
+      'button[data-uia="control-back10"]',
+      '[data-uia="control-back10"]',
+      'button[data-uia="control-seek-back-10"]',
+      'button[title*="Rewind 10" i]',
+      'button[aria-label*="Seek Back" i]',
+      'button[aria-label*="Back 10" i]',
+      'button[aria-label*="Rewind 10" i]'
+    ],
+    forward: [
+      '#netflix-forward-10',
+      'button[data-uia="control-forward10"]',
+      '[data-uia="control-forward10"]',
+      'button[data-uia="control-seek-forward-10"]',
+      'button[title*="Forward 10" i]',
+      'button[aria-label*="Seek Forward" i]',
+      'button[aria-label*="Forward 10" i]'
+    ]
+  });
+
   class GestureEngine {
     constructor({
       settingsManager,
@@ -18,6 +40,8 @@
 
       this.session = null;
       this.lastSideTap = null;
+      this.pendingSingleTapTimer = null;
+      this.isDispatchingInternalClick = false;
       this.suppressEventsUntil = 0;
       this.lastTouchAt = 0;
       this.lastTouchPointerId = null;
@@ -50,6 +74,29 @@
       window.addEventListener('contextmenu', this._onContextMenu, { capture: true, passive: false });
     }
 
+    _clearPendingSingleTap() {
+      if (this.pendingSingleTapTimer !== null) {
+        clearTimeout(this.pendingSingleTapTimer);
+        this.pendingSingleTapTimer = null;
+      }
+    }
+
+    _scheduleSingleTap(video, tapTime) {
+      this._clearPendingSingleTap();
+      this.pendingSingleTapTimer = setTimeout(() => {
+        this.pendingSingleTapTimer = null;
+        if (!this.settingsManager.isEnabledForCurrentSite()) return;
+        if (!video || !video.isConnected) return;
+        if (this.session) return;
+        const currentSettings = this.settingsManager.current;
+        if (!currentSettings.centerTapPlayPause) return;
+        if (this.lastSideTap && this.lastSideTap.time === tapTime && !this.lastSideTap.seeking) {
+          this.lastSideTap = null;
+        }
+        this._handleCenterTap(video, currentSettings);
+      }, C.DOUBLE_TAP_WINDOW_MS);
+    }
+
     _isShieldedAtPoint(event, clientX, clientY) {
       if (!this.settingsManager.isEnabledForCurrentSite()) return false;
       const settings = this.settingsManager.current;
@@ -61,7 +108,7 @@
     }
 
     _handlePointerDown(event) {
-      if (this.internalEvents.has(event)) return;
+      if (this.isDispatchingInternalClick || this.internalEvents.has(event)) return;
       if (this.hudOverlay.isEventFromControls(event)) return;
       if (event.pointerType !== 'touch') return;
 
@@ -75,6 +122,7 @@
     }
 
     _handleTouchStart(event) {
+      this._clearPendingSingleTap();
       if (this.hudOverlay.isEventFromControls(event)) return;
 
       this.lastTouchAt = Date.now();
@@ -244,6 +292,7 @@
       const settings = this.settingsManager.current;
       const rect = session.video.getBoundingClientRect();
 
+      this._clearPendingSingleTap();
       this.lastSideTap = null;
       this.hudOverlay.hideControls();
       this.playerControlsRevealer?.release(session.video, { dismiss: false });
@@ -343,22 +392,62 @@
           if (event.cancelable) event.preventDefault();
           event.stopImmediatePropagation();
           this.suppressEventsUntil = now + C.CLICK_SUPPRESS_MS;
+          if (isQuickTap && settings.centerTapPlayPause) {
+            this._clearPendingSingleTap();
+            this.lastSideTap = null;
+            this._handleCenterTap(s.video, settings);
+          }
         }
       } else if (s.mode === 'pending' && isQuickTap) {
-        if (s.zone === 'center' && settings.centerTapPlayPause) {
-          this.lastSideTap = null;
-          if (event.cancelable) event.preventDefault();
-          event.stopImmediatePropagation();
-          this.suppressEventsUntil = now + C.CLICK_SUPPRESS_MS;
-          this._handleCenterTap(s.video, settings);
-        } else if ((s.zone === 'left' || s.zone === 'right') && settings.sideDoubleTapSeek) {
-          const didSeek = this._handleSideTap(s.video, s.zone, ended.clientX, ended.clientY, now);
-          if (didSeek || s.shielded) {
+        if (s.zone === 'center') {
+          if (settings.centerTapPlayPause) {
+            this._clearPendingSingleTap();
+            this.lastSideTap = null;
+            if (event.cancelable) event.preventDefault();
+            event.stopImmediatePropagation();
+            this.suppressEventsUntil = now + C.CLICK_SUPPRESS_MS;
+            this._handleCenterTap(s.video, settings);
+          } else if (s.shielded) {
+            this._clearPendingSingleTap();
+            this.lastSideTap = null;
+            if (event.cancelable) event.preventDefault();
+            event.stopImmediatePropagation();
+            this.suppressEventsUntil = now + C.CLICK_SUPPRESS_MS;
+          }
+        } else if (s.zone === 'left' || s.zone === 'right') {
+          if (settings.sideDoubleTapSeek) {
+            const didSeek = this._handleSideTap(s.video, s.zone, ended.clientX, ended.clientY, now);
+            if (didSeek) {
+              this._clearPendingSingleTap();
+              if (event.cancelable) event.preventDefault();
+              event.stopImmediatePropagation();
+              this.suppressEventsUntil = now + C.CLICK_SUPPRESS_MS;
+            } else if (settings.centerTapPlayPause) {
+              if (event.cancelable) event.preventDefault();
+              event.stopImmediatePropagation();
+              this.suppressEventsUntil = now + C.CLICK_SUPPRESS_MS;
+              this._scheduleSingleTap(s.video, now);
+            } else if (s.shielded) {
+              if (event.cancelable) event.preventDefault();
+              event.stopImmediatePropagation();
+              this.suppressEventsUntil = now + C.CLICK_SUPPRESS_MS;
+            }
+          } else if (settings.centerTapPlayPause) {
+            this._clearPendingSingleTap();
+            this.lastSideTap = null;
+            if (event.cancelable) event.preventDefault();
+            event.stopImmediatePropagation();
+            this.suppressEventsUntil = now + C.CLICK_SUPPRESS_MS;
+            this._handleCenterTap(s.video, settings);
+          } else if (s.shielded) {
+            this._clearPendingSingleTap();
+            this.lastSideTap = null;
             if (event.cancelable) event.preventDefault();
             event.stopImmediatePropagation();
             this.suppressEventsUntil = now + C.CLICK_SUPPRESS_MS;
           }
         } else if (s.shielded) {
+          this._clearPendingSingleTap();
           this.lastSideTap = null;
           if (event.cancelable) event.preventDefault();
           event.stopImmediatePropagation();
@@ -366,6 +455,7 @@
         }
       } else if (s.mode === 'pending' && s.shielded) {
         // Long press inside shielded media area -> block underlying player hold/click/menu
+        this._clearPendingSingleTap();
         this.lastSideTap = null;
         if (event.cancelable) event.preventDefault();
         event.stopImmediatePropagation();
@@ -469,9 +559,131 @@
       return false;
     }
 
+    _shouldUseNetflixSeekControls() {
+      return (
+        TS.isNetflixHost() ||
+        Boolean(
+          document.getElementById('netflix-rewind-10') ||
+            document.getElementById('netflix-forward-10')
+        )
+      );
+    }
+
+    _isClickableControl(el) {
+      if (!el || !el.isConnected) return false;
+      if (el.disabled || el.getAttribute('aria-disabled') === 'true') return false;
+      return true;
+    }
+
+    _findSelectorInRoot(root, selector) {
+      if (!root || typeof root.querySelectorAll !== 'function') return null;
+      try {
+        const matches = root.querySelectorAll(selector);
+        for (const el of matches) {
+          if (this._isClickableControl(el)) return el;
+        }
+      } catch {
+        // Ignore invalid selector errors
+      }
+      return null;
+    }
+
+    _findNetflixSeekButton(direction) {
+      const selectors = NETFLIX_SEEK_SELECTORS[direction];
+      if (!selectors) return null;
+
+      for (const selector of selectors) {
+        const found = this._findSelectorInRoot(document, selector);
+        if (found) return found;
+      }
+
+      const elements = document.querySelectorAll('*');
+      if (elements.length <= 2500) {
+        for (const el of elements) {
+          if (!el.shadowRoot) continue;
+          for (const selector of selectors) {
+            const found = this._findSelectorInRoot(el.shadowRoot, selector);
+            if (found) return found;
+          }
+        }
+      }
+      return null;
+    }
+
+    _triggerElementClick(el) {
+      if (!this._isClickableControl(el)) return false;
+      this.isDispatchingInternalClick = true;
+      try {
+        if (typeof el.click === 'function') {
+          el.click();
+        } else {
+          const clickEvt = new MouseEvent('click', {
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+            view: window
+          });
+          this.internalEvents.add(clickEvt);
+          el.dispatchEvent(clickEvt);
+        }
+        return true;
+      } catch {
+        return false;
+      } finally {
+        this.isDispatchingInternalClick = false;
+      }
+    }
+
+    _dispatchNetflixArrowSeek(video, direction) {
+      if (typeof KeyboardEvent !== 'function') return false;
+      const isForward = direction === 'forward';
+      const key = isForward ? 'ArrowRight' : 'ArrowLeft';
+      const keyCode = isForward ? 39 : 37;
+      const target =
+        (document.activeElement && document.activeElement !== document.body
+          ? document.activeElement
+          : video) || document;
+      try {
+        const init = {
+          key,
+          code: key,
+          keyCode,
+          which: keyCode,
+          bubbles: true,
+          cancelable: true,
+          composed: true
+        };
+        target.dispatchEvent(new KeyboardEvent('keydown', init));
+        target.dispatchEvent(new KeyboardEvent('keyup', init));
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    _triggerNetflixSeekControl(video, direction) {
+      const btn = this._findNetflixSeekButton(direction);
+      if (btn) {
+        return this._triggerElementClick(btn);
+      }
+      if (TS.isNetflixHost()) {
+        return this._dispatchNetflixArrowSeek(video, direction);
+      }
+      return false;
+    }
+
     _seekVideo(video, deltaSeconds, direction, cumulativeSeconds) {
       if (!video || !video.isConnected) return;
       const rect = video.getBoundingClientRect();
+
+      if (this._shouldUseNetflixSeekControls()) {
+        const handled = this._triggerNetflixSeekControl(video, direction);
+        if (handled) {
+          this.hudOverlay.showSeek(direction, cumulativeSeconds, rect);
+          return;
+        }
+      }
+
       const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : Infinity;
       const maxTime = Number.isFinite(duration) ? Math.max(0, duration - 0.1) : Infinity;
       const current = Number.isFinite(video.currentTime) ? video.currentTime : 0;
@@ -491,6 +703,7 @@
     }
 
     _abortSession() {
+      this._clearPendingSingleTap();
       if (this.session?.mode === 'sliding') {
         this.suppressEventsUntil = Date.now() + C.CLICK_SUPPRESS_MS;
         this.hudOverlay.hideSliderSoon(250);
@@ -544,7 +757,7 @@
     }
 
     _handleSuppressableEvent(event) {
-      if (this.internalEvents.has(event)) return;
+      if (this.isDispatchingInternalClick || this.internalEvents.has(event)) return;
       if (this.hudOverlay.isEventFromControls(event)) return;
       if (event.type.startsWith('pointer') && event.pointerType !== 'touch') return;
 
@@ -625,6 +838,7 @@
       window.removeEventListener('dblclick', this._onSuppressableEvent, { capture: true });
       window.removeEventListener('contextmenu', this._onContextMenu, { capture: true });
 
+      this._clearPendingSingleTap();
       this.playerControlsRevealer?.releaseAll();
       this.session = null;
       this.lastSideTap = null;

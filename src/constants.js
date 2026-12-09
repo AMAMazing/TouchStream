@@ -107,6 +107,7 @@
     '.watch-video--flag-container',
     '.PlayerControlsNeo__bottom-controls',
     '.PlayerControlsNeo__top-controls',
+    '.netflix-bottom-row',
     // Generic / Video.js / Plyr / Shaka / Twitch / Prime / Disney+
     '.vjs-control-bar',
     '.vjs-menu',
@@ -128,6 +129,11 @@
     } catch {
       return '';
     }
+  };
+
+  TS.isNetflixHost = () => {
+    const host = TS.getHostname();
+    return host === 'netflix.com' || host.endsWith('.netflix.com');
   };
 
   TS.isKnownStreamingHost = () => {
