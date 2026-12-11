@@ -8,12 +8,14 @@
   const brightnessController = new TS.BrightnessController();
   const hudOverlay = new TS.HudOverlay();
   const playerControlsRevealer = new TS.PlayerControlsRevealer();
+  const netflixLivestreamFixer = new TS.NetflixLivestreamFixer({ videoDetector });
   const gestureEngine = new TS.GestureEngine({
     settingsManager,
     videoDetector,
     brightnessController,
     hudOverlay,
-    playerControlsRevealer
+    playerControlsRevealer,
+    netflixLivestreamFixer
   });
 
   function handleSettingsUpdate(settings) {
@@ -72,6 +74,7 @@
     videoDetector.init();
     brightnessController.init();
     hudOverlay.init();
+    netflixLivestreamFixer.init();
     gestureEngine.init();
     settingsManager.subscribe(handleSettingsUpdate);
 
@@ -108,6 +111,7 @@
     brightnessController,
     hudOverlay,
     playerControlsRevealer,
+    netflixLivestreamFixer,
     gestureEngine
   };
 

@@ -30,13 +30,15 @@
       videoDetector,
       brightnessController,
       hudOverlay,
-      playerControlsRevealer
+      playerControlsRevealer,
+      netflixLivestreamFixer
     }) {
       this.settingsManager = settingsManager;
       this.videoDetector = videoDetector;
       this.brightnessController = brightnessController;
       this.hudOverlay = hudOverlay;
       this.playerControlsRevealer = playerControlsRevealer || null;
+      this.netflixLivestreamFixer = netflixLivestreamFixer || null;
 
       this.session = null;
       this.lastSideTap = null;
@@ -677,6 +679,10 @@
       const rect = video.getBoundingClientRect();
 
       if (this._shouldUseNetflixSeekControls()) {
+        if (this.netflixLivestreamFixer?.seekRelative(video, deltaSeconds)) {
+          this.hudOverlay.showSeek(direction, cumulativeSeconds, rect);
+          return;
+        }
         const handled = this._triggerNetflixSeekControl(video, direction);
         if (handled) {
           this.hudOverlay.showSeek(direction, cumulativeSeconds, rect);
