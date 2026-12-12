@@ -1,4 +1,4 @@
-Z(() => {
+(() => {
   const TS = (globalThis.__TouchStream = globalThis.__TouchStream || {});
   const C = TS.GESTURE_CONSTANTS;
 
