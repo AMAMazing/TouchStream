@@ -17,7 +17,9 @@
   };
 
   const els = {
+    shell: document.getElementById('shell'),
     enabled: document.getElementById('enabled'),
+    globalStateBadge: document.getElementById('globalStateBadge'),
     onlyWhenPlaying: document.getElementById('onlyWhenPlaying'),
     centerTapPlayPause: document.getElementById('centerTapPlayPause'),
     centerTapControlsOverlay: document.getElementById('centerTapControlsOverlay'),
@@ -31,9 +33,13 @@
     sensitivityVal: document.getElementById('sensitivityVal'),
     zoneWidth: document.getElementById('zoneWidth'),
     zoneWidthVal: document.getElementById('zoneWidthVal'),
+    siteCard: document.getElementById('siteCard'),
+    siteStatusDot: document.getElementById('siteStatusDot'),
     siteHost: document.getElementById('siteHost'),
     mediaStatus: document.getElementById('mediaStatus'),
-    siteToggleBtn: document.getElementById('siteToggleBtn'),
+    siteToggleLabel: document.getElementById('siteToggleLabel'),
+    siteStateBadge: document.getElementById('siteStateBadge'),
+    siteEnabled: document.getElementById('siteEnabled'),
     resetBrightnessBtn: document.getElementById('resetBrightnessBtn'),
     resetDefaultsBtn: document.getElementById('resetDefaultsBtn'),
     gestureMap: document.querySelector('.gesture-map'),
@@ -47,9 +53,67 @@
   let settings = { ...DEFAULT_SETTINGS };
   let activeTabId = null;
   let activeHost = '';
+  let lastTabStatus = null;
+  let tabStatusChecked = false;
+  let tabStatusFailed = false;
+
+  function renderMediaStatus() {
+    if (!settings.enabled) {
+      els.mediaStatus.textContent = 'Turned off globally';
+      els.mediaStatus.className = 'status-pill off';
+      return;
+    }
+
+    if (!activeHost) {
+      els.mediaStatus.textContent = tabStatusFailed
+        ? 'System page'
+        : 'Open a video site to use gestures';
+      els.mediaStatus.className = 'status-pill';
+      return;
+    }
+
+    if (settings.disabledHosts.includes(activeHost)) {
+      els.mediaStatus.textContent = 'Turned off on this site';
+      els.mediaStatus.className = 'status-pill off';
+      return;
+    }
+
+    if (!tabStatusChecked) {
+      els.mediaStatus.textContent = 'Checking tab...';
+      els.mediaStatus.className = 'status-pill';
+      return;
+    }
+
+    if (tabStatusFailed || !lastTabStatus) {
+      els.mediaStatus.textContent = 'Reload tab to activate';
+      els.mediaStatus.className = 'status-pill';
+      return;
+    }
+
+    if (lastTabStatus.playingVideos > 0) {
+      els.mediaStatus.textContent = 'Video playing — gestures active';
+      els.mediaStatus.className = 'status-pill active';
+    } else if (lastTabStatus.eligibleVideos > 0) {
+      els.mediaStatus.textContent = 'Video session ready';
+      els.mediaStatus.className = 'status-pill active';
+    } else if (lastTabStatus.totalVideos > 0) {
+      els.mediaStatus.textContent = 'Video paused / idle';
+      els.mediaStatus.className = 'status-pill';
+    } else {
+      els.mediaStatus.textContent = 'No video detected on page';
+      els.mediaStatus.className = 'status-pill';
+    }
+  }
 
   function render() {
-    els.enabled.checked = settings.enabled;
+    const globalOn = Boolean(settings.enabled);
+    els.enabled.checked = globalOn;
+    els.shell?.classList.toggle('is-global-off', !globalOn);
+    if (els.globalStateBadge) {
+      els.globalStateBadge.textContent = globalOn ? 'ON' : 'OFF';
+      els.globalStateBadge.className = `state-badge ${globalOn ? 'on' : 'off'}`;
+    }
+
     els.onlyWhenPlaying.checked = settings.onlyWhenPlaying;
     els.centerTapPlayPause.checked = settings.centerTapPlayPause;
     els.centerTapControlsOverlay.checked = settings.centerTapControlsOverlay;
@@ -94,16 +158,28 @@
 
     if (!activeHost) {
       els.siteHost.textContent = 'Unsupported page';
-      els.siteToggleBtn.disabled = true;
-      els.siteToggleBtn.textContent = 'Unavailable';
-      els.siteToggleBtn.classList.remove('off');
+      els.siteEnabled.checked = false;
+      els.siteEnabled.disabled = true;
+      els.siteToggleLabel?.classList.add('disabled');
+      els.siteStateBadge.textContent = 'N/A';
+      els.siteStateBadge.className = 'state-badge neutral';
+      els.siteStatusDot.className = 'status-dot neutral';
+      els.siteCard.classList.remove('is-on', 'is-off');
     } else {
+      const isSiteDisabled = settings.disabledHosts.includes(activeHost);
+      const isActiveHere = globalOn && !isSiteDisabled;
       els.siteHost.textContent = activeHost;
-      els.siteToggleBtn.disabled = false;
-      const isDisabled = settings.disabledHosts.includes(activeHost);
-      els.siteToggleBtn.textContent = isDisabled ? 'Paused here' : 'Active here';
-      els.siteToggleBtn.classList.toggle('off', isDisabled);
+      els.siteEnabled.disabled = !globalOn;
+      els.siteEnabled.checked = isActiveHere;
+      els.siteToggleLabel?.classList.toggle('disabled', !globalOn);
+      els.siteStateBadge.textContent = isActiveHere ? 'ON' : 'OFF';
+      els.siteStateBadge.className = `state-badge ${isActiveHere ? 'on' : 'off'}`;
+      els.siteStatusDot.className = `status-dot ${isActiveHere ? 'on' : 'off'}`;
+      els.siteCard.classList.toggle('is-on', isActiveHere);
+      els.siteCard.classList.toggle('is-off', !isActiveHere);
     }
+
+    renderMediaStatus();
   }
 
   async function savePatch(patch) {
@@ -126,8 +202,10 @@
       render();
 
       if (activeTabId === null || !activeHost) {
-        els.mediaStatus.textContent = 'Open a video site to use gestures';
-        els.mediaStatus.classList.remove('active');
+        tabStatusChecked = true;
+        tabStatusFailed = false;
+        lastTabStatus = null;
+        renderMediaStatus();
         return;
       }
 
@@ -135,28 +213,15 @@
         type: 'TOUCHSTREAM_GET_STATUS'
       });
 
-      if (!status) {
-        els.mediaStatus.textContent = 'Reload tab to activate';
-        els.mediaStatus.classList.remove('active');
-        return;
-      }
-
-      if (status.playingVideos > 0) {
-        els.mediaStatus.textContent = 'Video playing — gestures active';
-        els.mediaStatus.classList.add('active');
-      } else if (status.eligibleVideos > 0) {
-        els.mediaStatus.textContent = 'Video session ready';
-        els.mediaStatus.classList.add('active');
-      } else if (status.totalVideos > 0) {
-        els.mediaStatus.textContent = 'Video paused / idle';
-        els.mediaStatus.classList.remove('active');
-      } else {
-        els.mediaStatus.textContent = 'No video detected on page';
-        els.mediaStatus.classList.remove('active');
-      }
+      tabStatusChecked = true;
+      tabStatusFailed = !status;
+      lastTabStatus = status || null;
+      renderMediaStatus();
     } catch {
-      els.mediaStatus.textContent = activeHost ? 'Reload tab to activate' : 'System page';
-      els.mediaStatus.classList.remove('active');
+      tabStatusChecked = true;
+      tabStatusFailed = true;
+      lastTabStatus = null;
+      renderMediaStatus();
     }
   }
 
@@ -190,10 +255,10 @@
       savePatch({ leftZoneRatio: ratio, rightZoneRatio: ratio });
     });
 
-    els.siteToggleBtn.addEventListener('click', () => {
-      if (!activeHost) return;
+    els.siteEnabled.addEventListener('change', (e) => {
+      if (!activeHost || !settings.enabled) return;
       const set = new Set(settings.disabledHosts);
-      if (set.has(activeHost)) {
+      if (e.target.checked) {
         set.delete(activeHost);
       } else {
         set.add(activeHost);
@@ -217,7 +282,16 @@
 
   async function init() {
     const stored = await chrome.storage.sync.get(DEFAULT_SETTINGS);
-    settings = { ...DEFAULT_SETTINGS, ...stored };
+    settings = {
+      ...DEFAULT_SETTINGS,
+      ...stored,
+      enabled: typeof stored.enabled === 'boolean' ? stored.enabled : true,
+      disabledHosts: Array.isArray(stored.disabledHosts)
+        ? stored.disabledHosts
+            .filter((h) => typeof h === 'string')
+            .map((h) => h.toLowerCase())
+        : []
+    };
     bindEvents();
     render();
     await refreshTabStatus();

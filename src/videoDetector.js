@@ -181,7 +181,12 @@
 
       // Allow resuming / adjusting a video that is already part of an active watch session
       const state = this._getState(video);
-      if ((state.everPlayed || state.pausedByTouchStream) && !video.ended && video.currentTime > 0) {
+      const isKnownActiveSession = TS.isKnownStreamingHost() && video.readyState >= 2;
+      if (
+        (state.everPlayed || state.pausedByTouchStream || isKnownActiveSession) &&
+        !video.ended &&
+        video.currentTime > 0
+      ) {
         return true;
       }
 
@@ -270,7 +275,46 @@
       return true;
     }
 
-    isEventOnDomInteractiveControl(event) {
+    _isVideoSurfaceBackdrop(node, videoRect) {
+      if (!videoRect || videoRect.width <= 0 || videoRect.height <= 0) return false;
+      const tag = node.tagName;
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'A') {
+        return false;
+      }
+
+      const role = node.getAttribute('role');
+      if (role !== 'button' && tag !== 'BUTTON') {
+        return false;
+      }
+
+      try {
+        if (
+          node.matches(
+            '.player-controls, .ytp-chrome-bottom, .ytp-chrome-top, .ytp-popup, .ytp-panel, .ytp-ad-skip-button-container, .ytp-endscreen-content, .vjs-control-bar, .plyr__controls, .shaka-controls-button-panel, [role="slider"], [role="menu"], [role="dialog"], [aria-modal="true"]'
+          )
+        ) {
+          return false;
+        }
+      } catch {
+        // Ignore selector errors
+      }
+
+      if ((node.textContent || '').trim().length > 0) {
+        return false;
+      }
+
+      const rect = node.getBoundingClientRect();
+      return (
+        rect.width >= videoRect.width * 0.65 &&
+        rect.height >= videoRect.height * 0.65 &&
+        rect.left <= videoRect.left + videoRect.width * 0.2 &&
+        rect.right >= videoRect.right - videoRect.width * 0.2 &&
+        rect.top <= videoRect.top + videoRect.height * 0.2 &&
+        rect.bottom >= videoRect.bottom - videoRect.height * 0.2
+      );
+    }
+
+    isEventOnDomInteractiveControl(event, videoRect = null) {
       const path = typeof event.composedPath === 'function' ? event.composedPath() : [event.target];
       for (const node of path) {
         if (!(node instanceof Element)) continue;
@@ -280,6 +324,9 @@
         if (node.id === 'touchstream-root' || node.hasAttribute('data-ts-control')) continue;
         try {
           if (node.matches(TS.INTERACTIVE_SELECTORS) && this._isVisibleInteractiveElement(node)) {
+            if (this._isVideoSurfaceBackdrop(node, videoRect)) {
+              continue;
+            }
             return true;
           }
         } catch {
@@ -306,7 +353,7 @@
       }
 
       // Never block visible interactive buttons, menus, skip-ad prompts, or overlays
-      if (this.isEventOnDomInteractiveControl(event)) {
+      if (this.isEventOnDomInteractiveControl(event, videoRect)) {
         return false;
       }
 
@@ -321,7 +368,7 @@
         if (clientY <= videoRect.top + topMargin) return true;
       }
 
-      return this.isEventOnDomInteractiveControl(event);
+      return this.isEventOnDomInteractiveControl(event, videoRect);
     }
 
     destroy() {

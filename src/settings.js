@@ -24,7 +24,8 @@
 
     _sanitize(raw) {
       const merged = { ...TS.DEFAULT_SETTINGS, ...(raw || {}) };
-      merged.enabled = Boolean(merged.enabled);
+      merged.enabled =
+        typeof merged.enabled === 'boolean' ? merged.enabled : TS.DEFAULT_SETTINGS.enabled;
       merged.onlyWhenPlaying = Boolean(merged.onlyWhenPlaying);
       merged.centerTapPlayPause = Boolean(merged.centerTapPlayPause);
       merged.centerTapControlsOverlay = Boolean(merged.centerTapControlsOverlay);
@@ -38,7 +39,9 @@
       merged.leftZoneRatio = TS.clamp(Number(merged.leftZoneRatio) || 0.30, 0.18, 0.40);
       merged.rightZoneRatio = TS.clamp(Number(merged.rightZoneRatio) || 0.30, 0.18, 0.40);
       merged.disabledHosts = Array.isArray(merged.disabledHosts)
-        ? merged.disabledHosts.filter((h) => typeof h === 'string')
+        ? merged.disabledHosts
+            .filter((h) => typeof h === 'string')
+            .map((h) => h.toLowerCase())
         : [];
       return merged;
     }

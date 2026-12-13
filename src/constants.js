@@ -60,7 +60,8 @@
     'apple.com',
     'dailymotion.com',
     'peacocktv.com',
-    'paramountplus.com'
+    'paramountplus.com',
+    'myaew.com'
   ];
 
   // Interactive player UI selectors that TouchStream must never hijack

@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
-    <main class="shell">
+    <main class="shell" id="shell">
       <header class="header">
         <div class="brand">
           <img src="../icons/icon48.png" alt="TouchStream icon" class="logo" />
@@ -16,18 +16,30 @@
             <p class="subtitle">Native touch gestures for web video</p>
           </div>
         </div>
-        <label class="switch" title="Enable or disable TouchStream globally">
-          <input type="checkbox" id="enabled" />
-          <span class="slider"></span>
+        <label class="master-toggle" title="Turn TouchStream on or off everywhere">
+          <span class="state-badge on" id="globalStateBadge">ON</span>
+          <span class="switch">
+            <input type="checkbox" id="enabled" checked />
+            <span class="slider"></span>
+          </span>
         </label>
       </header>
 
-      <section class="site-card">
+      <section class="site-card is-on" id="siteCard">
         <div class="site-meta">
-          <span class="site-host" id="siteHost">Current site</span>
+          <div class="site-host-row">
+            <span class="status-dot on" id="siteStatusDot" aria-hidden="true"></span>
+            <span class="site-host" id="siteHost">Current site</span>
+          </div>
           <span class="status-pill" id="mediaStatus">Checking tab...</span>
         </div>
-        <button type="button" class="pill-btn" id="siteToggleBtn">Enabled here</button>
+        <label class="site-toggle" id="siteToggleLabel" title="Turn TouchStream on or off on this site">
+          <span class="state-badge on" id="siteStateBadge">ON</span>
+          <span class="switch small">
+            <input type="checkbox" id="siteEnabled" checked />
+            <span class="slider"></span>
+          </span>
+        </label>
       </section>
 
       <section class="gesture-map" aria-label="Touch zones overview">
